@@ -361,6 +361,18 @@ static IMP YTMACEOrigWatchMinimizedFrame;
 static CGRect YTMACEWatchMinimizedFrame(UIView *self, SEL _cmd, long long layout) {
     CGRect frame = ((CGRect (*)(id, SEL, long long))YTMACEOrigWatchMinimizedFrame)(self, _cmd, layout);
     if (!YTMACEWatchBarParked(self)) {
+        // With the floating tab bar Music can lift the mini player a whole bar
+        // height too high (Duo, some Pro Max setups). Put it back on the bar.
+        UIView *bar = [self respondsToSelector:@selector(pivotBarView)]
+            ? ((UIView *(*)(id, SEL))objc_msgSend)(self, @selector(pivotBarView)) : nil;
+        if (bar == nil || bar.hidden || bar.superview == nil) return frame;
+        double height = [self respondsToSelector:@selector(pivotBarHeight)]
+            ? ((double (*)(id, SEL))objc_msgSend)(self, @selector(pivotBarHeight)) : 0.0;
+        CGFloat top = CGRectGetMinY([bar.superview convertRect:bar.frame toView:self]);
+        if (height > 0.0 && fabs((top - CGRectGetMaxY(frame)) - height) < 1.0) {
+            YTMACEDebugLog(@"miniplayer", @"lowered by %.0f (bar top %.0f, mini bottom %.0f)", height, top, CGRectGetMaxY(frame));
+            frame.origin.y += height;
+        }
         return frame;
     }
     NSInteger edge = DUOVerticalBarEdge(self.window);
@@ -442,8 +454,13 @@ void YTMACEDuoTabsSelectionChanged(UIView *item) {
 }
 
 void YTMACEInstallDuoTabBarHooks(void) {
-    if (!DUOIsDuo()) return;
     if (NSClassFromString(@"YTPivotBarView") == Nil) return;
+    if (!DUOIsDuo()) {
+        // Only the mini player fix applies off the Duo.
+        YTMACEInstallInstanceHook(@"YTMWatchView", @"minimizedContainerFrameForLayout:",
+                                  (IMP)YTMACEWatchMinimizedFrame, &YTMACEOrigWatchMinimizedFrame);
+        return;
+    }
     YTMACEInstallInstanceHook(@"YTPivotBarView", @"layoutSubviews",
                               (IMP)YTMACEFloatingLayout, &YTMACEOrigFloatingLayout);
     YTMACEInstallInstanceHook(@"YTPivotBarView", @"didMoveToWindow",
