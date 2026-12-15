@@ -1,3 +1,4 @@
+#import "Features/Experiments/ExperimentFlags.h"
 #import "YTMACE.h"
 #import "Features/Downloads/SABRDownloader.h"
 #import "Features/Downloads/DownloadLog.h"
@@ -49,6 +50,8 @@ static void YTMACEInstallModules(void) {
     YTMACE_MODULE(YTMACEInstallYouTubeVolumeHooks);
     YTMACE_MODULE(YTMACEInstallMusicGestureHooks);
     YTMACE_MODULE(YTMACEInstallMusicLightThemeHooks);
+    // Last, so it can tell which flags YTMACE already hooks.
+    YTMACE_MODULE(YTMACEInstallExperimentHooks);
 }
 
 __attribute__((constructor))

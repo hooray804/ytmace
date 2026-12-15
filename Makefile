@@ -15,6 +15,8 @@ YTMACE_FILES = \
 	Tweak/UI/Notice.mm \
 	Tweak/UI/OverlayButtonHost.mm \
 	Tweak/UI/OverlayButtonLayout.mm \
+	Tweak/Features/Experiments/ExperimentFlags.mm \
+	Tweak/Settings/YTMACEExperimentsController.mm \
 	Tweak/Features/Ads/AdsHooks.mm \
 	Tweak/Features/Ads/PromoHooks.mm \
 	Tweak/Features/SponsorBlock/SponsorClient.mm \
