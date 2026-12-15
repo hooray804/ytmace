@@ -1407,3 +1407,6 @@ This requires a YouTube restart to take effect." = "✅ 재생 복구 기능이 
 "Start From Beginning" = "처음부터 재생";
 "Play downloads from the start instead of where you left off." = "다운로드를 마지막 위치가 아닌 처음부터 재생합니다.";
 "YTMACE Compact" = "YTMACE 컴팩트";
+"iPhone Duo Layout" = "iPhone Duo 레이아웃";
+"Fix the layout on iPhone Duo." = "iPhone Duo에서 레이아웃을 수정합니다.";
+"Show the tabs in the side bar next to the clock." = "시계 옆 사이드바에 탭을 표시합니다.";

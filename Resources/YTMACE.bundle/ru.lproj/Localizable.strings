@@ -1407,3 +1407,6 @@ This requires a YouTube restart to take effect." = "✅ Восстановлен
 "Start From Beginning" = "Воспроизводить с начала";
 "Play downloads from the start instead of where you left off." = "Воспроизводить загрузки с начала, а не с места остановки.";
 "YTMACE Compact" = "YTMACE компактная";
+"iPhone Duo Layout" = "Макет iPhone Duo";
+"Fix the layout on iPhone Duo." = "Исправить макет на iPhone Duo.";
+"Show the tabs in the side bar next to the clock." = "Показывать вкладки на боковой панели рядом с часами.";

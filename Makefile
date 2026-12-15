@@ -60,7 +60,9 @@ YTMACE_FILES = \
 	Tweak/Features/Onboarding/FirstLaunch.mm \
 	Tweak/Features/Onboarding/UpdateCheck.mm \
 	Tweak/Features/Navigation/TabBarHooks.mm \
+	Tweak/Features/Navigation/DuoTabBar.mm \
 	Vendor/DuoKit/DuoKit.m \
+	Vendor/DuoKit/DuoMirroredTabBar.m \
 	Vendor/DuoKit/DuoDeskPosture.m \
 	Tweak/Features/Navigation/GlassChrome.mm \
 	Tweak/Features/Navigation/GlassSheets.mm \

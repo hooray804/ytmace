@@ -4414,6 +4414,8 @@ static void YTMACEPivotItemLayout(UIView *receiver, SEL selector) {
 }
 
 
+void YTMACEDuoTabsSelectionChanged(UIView *item);
+
 static void YTMACEPivotItemSetSelected(UIView *receiver,
                                        SEL selector,
                                        BOOL selected) {
@@ -4428,6 +4430,7 @@ static void YTMACEPivotItemSetSelected(UIView *receiver,
                              @(selected),
                              OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     YTMACEApplyPivotItemPresentation(receiver);
+    YTMACEDuoTabsSelectionChanged(receiver);
     if (YTMACEStencilRendering) return;
     if (selected) {
         UIView *bar = receiver.superview;

@@ -30,6 +30,7 @@ static void YTMACEInstallModules(void) {
     YTMACE_MODULE(YTMACEInstallMusicInterfaceHooks);
     YTMACE_MODULE(YTMACEInstallMusicExtrasHooks);
     YTMACE_MODULE(YTMACEInstallTabBarHooks);
+    YTMACE_MODULE(YTMACEInstallDuoTabBarHooks);
     YTMACE_MODULE(YTMACEInstallPlaybackFixHooks);
     YTMACE_MODULE(YTMACEInstallDownloadHooks);
     YTMACE_MODULE(YTMACEInstallMusicDownloadHooks);

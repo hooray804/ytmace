@@ -1407,3 +1407,6 @@ This requires a YouTube restart to take effect." = "✅ 播放恢复钩子将在
 "Start From Beginning" = "从头播放";
 "Play downloads from the start instead of where you left off." = "从头播放下载内容，而不是从上次停下的位置。";
 "YTMACE Compact" = "YTMACE 紧凑";
+"iPhone Duo Layout" = "iPhone Duo 布局";
+"Fix the layout on iPhone Duo." = "修复 iPhone Duo 上的布局。";
+"Show the tabs in the side bar next to the clock." = "在时钟旁的侧边栏中显示标签。";

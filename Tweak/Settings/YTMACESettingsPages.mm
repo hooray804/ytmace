@@ -1586,6 +1586,7 @@ static NSArray *YTMACEFilterDeviceRows(NSArray *sections) {
     if (!DUOIsDuo()) {
         [hiddenKeys addObjectsFromArray:@[
             @"YTMACE.Preference.Tabs.DuoNativeBar",
+            @"YTMACE.Preference.Music.DuoLayout",
             @"YTMACE.Preference.Player.DuoDeskSplit",
             @"YTMACE.Preference.Player.DuoStatusBarHidden",
             @"YTMACE.Preference.Player.AutoFullscreenDuoOpenOnly",
@@ -2748,6 +2749,10 @@ static NSDictionary *YTMACEMusicAppearanceDefinition(void) {
                                @"YTMACE.Preference.Music.OLED")
         ],
         @[
+            YTMACEToggleDetail(@"iPhone Duo Layout", @"Fix the layout on iPhone Duo.",
+                               @"YTMACE.Preference.Music.DuoLayout"),
+            YTMACEToggleDetail(@"iPhone Duo System Tab Bar", @"Show the tabs in the side bar next to the clock.",
+                               @"YTMACE.Preference.Tabs.DuoNativeBar"),
             YTMACEToggleDetail(@"Unpin Section Headers", @"Headers scroll away instead of sticking to the top.",
                                @"YTMACE.Preference.Music.NoStickyHeaders"),
             YTMACEToggle(@"Hide Cast Button", @"YTMACE.Preference.Music.CastButtonHidden", @"", @""),
