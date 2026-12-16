@@ -28,6 +28,10 @@ FOUNDATION_EXPORT NSString *const YTMUWGKindSOCKS5;    // "socks5"
 
 FOUNDATION_EXPORT NSString *const YTMUWGVersion;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // Settings (take effect on next launch).
 BOOL YTMUWGSettingEnabled(void);
 void YTMUWGSetSettingEnabled(BOOL enabled);
@@ -78,5 +82,9 @@ NSArray<NSString *> *YTMUWGScanTransportClasses(void);
 // Implemented in YTMUWGCore.m; used by YTMUWGTransport.m.
 NSString *YTMUWGAppVersion(void);
 NSString *YTMUWGHostCategory(NSString *_Nullable host);
+
+#ifdef __cplusplus
+}
+#endif
 
 NS_ASSUME_NONNULL_END
