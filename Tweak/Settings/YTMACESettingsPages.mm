@@ -2944,7 +2944,7 @@ NSArray<NSDictionary *> *YTMACESettingsMenu(void) {
                 @{@"id": @"experiments", @"title": @"Experiments", @"detail": @"Turn YouTube Music's test features on or off", @"symbol": @"flask"}
             ]];
             if (NSClassFromString(@"YTMUWGSettingsController") != nil) {
-                [app insertObject:@{@"id": @"wireguard", @"title": @"WireGuard & Proxy", @"detail": @"App-local WireGuard VPN and HTTP/SOCKS5 proxy", @"symbol": @"lock.shield"} atIndex:0];
+                [app insertObject:@{@"id": @"wireguard", @"title": @"WireGuard · 프록시", @"detail": @"앱 전용 WireGuard VPN 및 외부 프록시", @"symbol": @"lock.shield"} atIndex:0];
             }
             return app;
         }()}

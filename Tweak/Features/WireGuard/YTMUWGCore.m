@@ -199,40 +199,47 @@ static void BlockConfiguration(NSURLSessionConfiguration *config) {
         config.protocolClasses = [@[YTMUWGBlockedURLProtocol.class] arrayByAddingObjectsFromArray:classes];
 }
 
-// One nw_proxy_config for the mode of this launch. NULL means "block".
-static id CreateProxyConfig(void) {
-    if (gBlockAll) return nil;
-    if ([gKind isEqualToString:YTMUWGKindWireGuard]) {
-        char port[8];
-        snprintf(port, sizeof(port), "%d", gPort);
-        nw_endpoint_t endpoint = nw_endpoint_create_host("127.0.0.1", port);
-        id proxy = endpoint ? (__bridge_transfer id)pCreateSocks((__bridge void *)endpoint) : nil;
-        if (proxy) pSetUserPass((__bridge void *)proxy, gUser, gPass);
-        return proxy;
-    }
-    nw_endpoint_t endpoint = nw_endpoint_create_host(gProxyHost, gProxyPort);
-    if (!endpoint) return nil;
-    id proxy = nil;
-    if ([gKind isEqualToString:YTMUWGKindSOCKS5]) {
-        proxy = (__bridge_transfer id)pCreateSocks((__bridge void *)endpoint);
-    } else {
-        // HTTPS: TLS to the proxy itself, validated against the system trust store.
-        nw_protocol_options_t tls = [gKind isEqualToString:YTMUWGKindHTTPS] ? nw_tls_create_options() : nil;
-        proxy = (__bridge_transfer id)pCreateHTTPConnect((__bridge void *)endpoint, (__bridge void *)tls);
-    }
-    if (proxy && gProxyUser) pSetUserPass((__bridge void *)proxy, gProxyUser, gProxyPass);
-    return proxy;
+// One immutable nw_proxy_config for the mode of this launch. nil means "block".
+static id CachedProxyConfig(void) {
+    static id cached;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        if (gBlockAll) return;
+        id proxy = nil;
+        if ([gKind isEqualToString:YTMUWGKindWireGuard]) {
+            char port[8];
+            snprintf(port, sizeof(port), "%d", gPort);
+            nw_endpoint_t endpoint = nw_endpoint_create_host("127.0.0.1", port);
+            proxy = endpoint ? (__bridge_transfer id)pCreateSocks((__bridge void *)endpoint) : nil;
+            if (proxy) pSetUserPass((__bridge void *)proxy, gUser, gPass);
+        } else {
+            nw_endpoint_t endpoint = nw_endpoint_create_host(gProxyHost, gProxyPort);
+            if (!endpoint) return;
+            if ([gKind isEqualToString:YTMUWGKindSOCKS5]) {
+                proxy = (__bridge_transfer id)pCreateSocks((__bridge void *)endpoint);
+            } else {
+                // HTTPS: TLS to the proxy itself, validated against the system trust store.
+                nw_protocol_options_t tls = [gKind isEqualToString:YTMUWGKindHTTPS] ? nw_tls_create_options() : nil;
+                proxy = (__bridge_transfer id)pCreateHTTPConnect((__bridge void *)endpoint, (__bridge void *)tls);
+            }
+            if (proxy && gProxyUser) pSetUserPass((__bridge void *)proxy, gProxyUser, gProxyPass);
+        }
+        if (proxy) {
+            pSetFailover((__bridge void *)proxy, false);
+            cached = proxy;
+        }
+    });
+    return cached;
 }
 
 static void ApplyProxy(NSURLSessionConfiguration *config) {
     if (!gActive || ![config isKindOfClass:NSURLSessionConfiguration.class]) return;
     @try {
-        id proxy = CreateProxyConfig();
+        id proxy = CachedProxyConfig();
         if (!proxy) {
             BlockConfiguration(config);
             return;
         }
-        pSetFailover((__bridge void *)proxy, false);
         config.connectionProxyDictionary = nil;
         ((void (*)(id, SEL, id))objc_msgSend)(config, sSetProxyConfigurations, @[proxy]);
         atomic_fetch_add(&gConfigsProxied, 1);
@@ -284,13 +291,13 @@ static id HookBackground(id self, SEL _cmd, id identifier) {
 // The session constructors re-apply the proxy to a copy, so later changes to a
 // configuration object by the app cannot remove it.
 static id HookSession(id self, SEL _cmd, NSURLSessionConfiguration *config) {
-    NSURLSessionConfiguration *copy = [config copy];
+    NSURLSessionConfiguration *copy = config ? [config copy] : [NSURLSessionConfiguration defaultSessionConfiguration];
     ApplyProxy(copy);
     atomic_fetch_add(&gSessionsProxied, 1);
     return origSession(self, _cmd, copy);
 }
 static id HookSessionDelegate(id self, SEL _cmd, NSURLSessionConfiguration *config, id delegate, id queue) {
-    NSURLSessionConfiguration *copy = [config copy];
+    NSURLSessionConfiguration *copy = config ? [config copy] : [NSURLSessionConfiguration defaultSessionConfiguration];
     ApplyProxy(copy);
     atomic_fetch_add(&gSessionsProxied, 1);
     return origSessionDelegate(self, _cmd, copy, delegate, queue);
@@ -333,16 +340,29 @@ static NSData *TunnelFetch(NSURL *url, NSError **outError) {
     });
     atomic_fetch_add(&gDataURLFetches, 1);
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
-    __block NSData *result;
-    __block NSError *failure;
-    [[session dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+    __block os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
+    __block BOOL timedOut = NO;
+    __block NSData *result = nil;
+    __block NSError *failure = nil;
+    NSURLSessionDataTask *task = [session dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? [(NSHTTPURLResponse *)response statusCode] : 0;
-        if (!error && status >= 200 && status < 300) result = data ?: [NSData data];
-        else failure = error ?: [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorBadServerResponse userInfo:nil];
+        os_unfair_lock_lock(&lock);
+        if (!timedOut) {
+            if (!error && status >= 200 && status < 300) result = data ?: [NSData data];
+            else failure = error ?: [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorBadServerResponse userInfo:nil];
+        }
+        os_unfair_lock_unlock(&lock);
         dispatch_semaphore_signal(done);
-    }] resume];
-    if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 125 * NSEC_PER_SEC)))
+    }];
+    [task resume];
+    if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 125 * NSEC_PER_SEC)) != 0) {
+        os_unfair_lock_lock(&lock);
+        timedOut = YES;
+        result = nil;
         failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorTimedOut userInfo:nil];
+        os_unfair_lock_unlock(&lock);
+        [task cancel];
+    }
     if (!result && outError) *outError = failure;
     return result;
 }
@@ -576,11 +596,16 @@ static void StartEngine(void) {
 
 void YTMUWGRequestRebind(NSString *reason) {
     if (!gActive) return;
+    BOOL manual = [reason isEqualToString:@"manual"];
     dispatch_async(gQueue, ^{
+        static CFAbsoluteTime lastRebindAt = 0;
         YTMUWGState state = YTMUWGCurrentState();
         if (state == YTMUWGStateWaitingProfile) {
             StartEngine();
         } else if (state == YTMUWGStateRunning) {
+            CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+            if (!manual && lastRebindAt > 0 && (now - lastRebindAt) < 2.0) return;
+            lastRebindAt = now;
             YTMUWGRebind();
             atomic_fetch_add(&gRebinds, 1);
         }
@@ -637,14 +662,19 @@ static void ObserveLifecycle(void) {
     // Rebind only after real backgrounding (iOS may have defuncted the sockets),
     // not after Control Center or a notification banner, to avoid needless
     // interruptions of a playing stream.
-    static CFAbsoluteTime backgroundSince;
+    static CFAbsoluteTime backgroundSince = 0;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserverForName:@"UIApplicationDidEnterBackgroundNotification" object:nil queue:nil usingBlock:^(NSNotification *note) {
-        backgroundSince = CFAbsoluteTimeGetCurrent();
+        CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+        dispatch_async(gQueue, ^{ backgroundSince = now; });
     }];
     [center addObserverForName:@"UIApplicationWillEnterForegroundNotification" object:nil queue:nil usingBlock:^(NSNotification *note) {
-        if (backgroundSince > 0 && CFAbsoluteTimeGetCurrent() - backgroundSince > 15) YTMUWGRequestRebind(@"foreground");
-        backgroundSince = 0;
+        CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+        dispatch_async(gQueue, ^{
+            BOOL shouldRebind = backgroundSince > 0 && (now - backgroundSince) > 15.0;
+            backgroundSince = 0;
+            if (shouldRebind) YTMUWGRequestRebind(@"foreground");
+        });
     }];
     for (NSString *name in @[@"UIApplicationDidBecomeActiveNotification", @"UIApplicationProtectedDataDidBecomeAvailable"]) {
         [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
@@ -777,7 +807,7 @@ static NSString *N(id v) { return v ? [NSString stringWithFormat:@"%@", v] : @"-
 NSString *YTMUWGDiagnosticsReport(NSDictionary<NSString *, NSString *> *checks) {
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     NSProcessInfo *info = NSProcessInfo.processInfo;
-    [lines addObject:[NSString stringWithFormat:@"YTMU app-local WireGuard diagnostics v%@", YTMUWGVersion]];
+    [lines addObject:[NSString stringWithFormat:@"YTMACE app-local WireGuard diagnostics v%@", YTMUWGVersion]];
     [lines addObject:[NSString stringWithFormat:@"app: YouTube Music %@ | OS %@ | %@", YTMUWGAppVersion(), info.operatingSystemVersionString, DeviceModel()]];
     [lines addObject:[NSString stringWithFormat:@"setting.enabled: %@ | active this launch: %@ | supported OS: %@",
         YTMUWGSettingEnabled() ? @"yes" : @"no", gActive ? @"yes" : @"no", YTMUWGIsSupportedOS() ? @"yes" : @"no"]];

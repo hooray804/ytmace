@@ -117,7 +117,7 @@ endif
 YTMACE_FILES += \
 	Tweak/Features/WireGuard/YTMUWGCore.m \
 	Tweak/Features/WireGuard/YTMUWGTransport.m \
-	Tweak/Features/WireGuard/YTMUWGSettingsController.m
+	Tweak/Features/WireGuard/YTMUWGSettingsController.mm
 YTMACE_OBJ_FILES += $(YTMUWG_ARCHIVE)
 YTMACE_CFLAGS += -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers
 YTMACE_FRAMEWORKS += Network CoreFoundation

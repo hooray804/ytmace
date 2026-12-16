@@ -216,6 +216,9 @@ func (e *Engine) acceptLoop(l net.Listener) {
 }
 
 func (e *Engine) relisten(old net.Listener) {
+	if e.port <= 0 {
+		return
+	}
 	for attempt := 0; !e.stopped.Load(); attempt++ {
 		e.mu.Lock()
 		if e.listener != old || e.stopped.Load() {
@@ -510,6 +513,13 @@ func (e *Engine) serveCONNECT(c net.Conn, r *bufio.Reader) {
 	e.pipe(c, r, upstream)
 }
 
+var copyBufPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 32*1024)
+		return &b
+	},
+}
+
 type countingWriter struct {
 	w io.Writer
 	n *atomic.Int64
@@ -533,8 +543,10 @@ func (e *Engine) pipe(c net.Conn, r *bufio.Reader, upstream net.Conn) {
 	defer e.active.Add(-1)
 	done := make(chan struct{})
 	go func() {
+		bufPtr := copyBufPool.Get().(*[]byte)
+		defer copyBufPool.Put(bufPtr)
 		// r may already hold bytes the client sent right after the request.
-		io.Copy(countingWriter{upstream, &e.upBytes}, r)
+		io.CopyBuffer(countingWriter{upstream, &e.upBytes}, r, *bufPtr)
 		if half, ok := upstream.(interface{ CloseWrite() error }); ok {
 			half.CloseWrite()
 		} else {
@@ -542,13 +554,17 @@ func (e *Engine) pipe(c net.Conn, r *bufio.Reader, upstream net.Conn) {
 		}
 		close(done)
 	}()
-	io.Copy(countingWriter{c, &e.downBytes}, upstream)
+	downBufPtr := copyBufPool.Get().(*[]byte)
+	io.CopyBuffer(countingWriter{c, &e.downBytes}, upstream, *downBufPtr)
+	copyBufPool.Put(downBufPtr)
 	if half, ok := c.(interface{ CloseWrite() error }); ok {
 		half.CloseWrite()
 	}
+	timer := time.NewTimer(5 * time.Second)
 	select {
 	case <-done:
-	case <-time.After(30 * time.Second):
+		timer.Stop()
+	case <-timer.C:
 	}
 	c.Close()
 	upstream.Close()

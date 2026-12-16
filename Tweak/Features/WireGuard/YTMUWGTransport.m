@@ -283,8 +283,12 @@ static void LoaderResponse(id self, SEL _cmd, id response, double time) {
     origResponse(self, _cmd, response, time);
 }
 static NSString *SafeDomain(NSString *domain) {
-    NSCharacterSet *bad = [[NSCharacterSet characterSetWithCharactersInString:
-        @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"] invertedSet];
+    static NSCharacterSet *bad;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        bad = [[NSCharacterSet characterSetWithCharactersInString:
+            @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"] invertedSet];
+    });
     if (![domain isKindOfClass:NSString.class] || [domain rangeOfCharacterFromSet:bad].location != NSNotFound) return @"(other)";
     return domain.length > 48 ? [domain substringToIndex:48] : domain;
 }
@@ -379,6 +383,8 @@ static void InstallAllocCounters(void) {
     }
 }
 
+static atomic_bool gTransportInstalled = false;
+
 void YTMUWGInstallTransportPatches(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -393,12 +399,13 @@ void YTMUWGInstallTransportPatches(void) {
         HookExact("HAMURLSessionDataLoadTask", "didCompleteWithError:absoluteTime:", "v32@0:8@16d24", (IMP)LoaderCompletion, (IMP *)&origCompletion);
         HookExact("AVURLAsset", "initWithURL:options:", "@32@0:8@16@24", (IMP)AssetInit, (IMP *)&origAssetInit);
         InstallAllocCounters();
+        atomic_store(&gTransportInstalled, true);
     });
 }
 
 NSArray<NSString *> *YTMUWGTransportReportLines(void) {
     NSMutableArray *lines = [NSMutableArray array];
-    if (!gHTTPStatus) {
+    if (!atomic_load(&gTransportInstalled)) {
         [lines addObject:@"transport: patches not installed (tunnel inactive in this launch)"];
         return lines;
     }
