@@ -71,14 +71,17 @@ jobs:
       - name: Build iOS WireGuard engine archive
         run: |
           TOOLCHAIN_BIN="$THEOS/toolchain/linux/iphone/bin"
-          export PATH="$TOOLCHAIN_BIN:$PATH"
           export IOS_SDK="$(ls -d "$THEOS"/sdks/iPhoneOS*.sdk | sort -V | tail -1)"
           export CLANG="$TOOLCHAIN_BIN/clang"
           export MIN_IOS="17.0"
           echo "Using IOS_SDK=$IOS_SDK CLANG=$CLANG"
           bash WireGuard/build-ios.sh
-          if ! command -v llvm-ranlib >/dev/null 2>&1 && [[ -x "$TOOLCHAIN_BIN/ranlib" ]]; then
+          if [[ -x "$TOOLCHAIN_BIN/llvm-ranlib" ]]; then
+            "$TOOLCHAIN_BIN/llvm-ranlib" WireGuard/build/libytmuwg.a
+          elif [[ -x "$TOOLCHAIN_BIN/ranlib" ]]; then
             "$TOOLCHAIN_BIN/ranlib" WireGuard/build/libytmuwg.a
+          elif command -v llvm-ranlib >/dev/null 2>&1; then
+            llvm-ranlib WireGuard/build/libytmuwg.a
           fi
 
       - name: Build YTMACE deb with WIREGUARD=1
