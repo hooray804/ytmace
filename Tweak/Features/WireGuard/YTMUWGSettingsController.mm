@@ -630,9 +630,9 @@ static NSString *YTMACEWGErrorSummary(NSError *error) {
     self.lastCountrySummary = @"확인 중…";
     [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:YTMACEWGSectionDiagnostics] withRowAnimation:UITableViewRowAnimationNone];
 
-    __weak typeof(self) weakSelf = self;
+    __weak YTMUWGSettingsController *weakSelf = self;
     [self fetchURL:@"https://www.cloudflare.com/cdn-cgi/trace" range:nil completion:^(NSHTTPURLResponse *response, NSData *data, NSError *error, NSTimeInterval sec) {
-        __strong typeof(weakSelf) strongSelf = weakSelf;
+        __strong YTMUWGSettingsController *strongSelf = weakSelf;
         if (!strongSelf) return;
         strongSelf.busy = NO;
         if (error || response.statusCode != 200 || !data.length) {
@@ -667,10 +667,10 @@ static NSString *YTMACEWGErrorSummary(NSError *error) {
     if ([YTMUWGActiveKind() isEqualToString:YTMUWGKindWireGuard]) {
         NSArray<NSString *> *hosts = @[@"music.youtube.com", @"youtubei.googleapis.com"];
         __block NSUInteger remaining = hosts.count;
-        __weak typeof(self) weakSelf = self;
+        __weak YTMUWGSettingsController *weakSelf = self;
         for (NSString *host in hosts) {
             YTMUWGLookupInTunnel(host, ^(NSDictionary *res) {
-                __strong typeof(weakSelf) strongSelf = weakSelf;
+                __strong YTMUWGSettingsController *strongSelf = weakSelf;
                 if (!strongSelf) return;
                 BOOL ok = [res[@"ok"] boolValue];
                 NSString *entry = ok
@@ -688,10 +688,10 @@ static NSString *YTMACEWGErrorSummary(NSError *error) {
 }
 
 - (void)runHTTPSDiagnosticWithLines:(NSMutableArray<NSString *> *)lines {
-    __weak typeof(self) weakSelf = self;
+    __weak YTMUWGSettingsController *weakSelf = self;
     [self fetchURL:@"https://www.google.com/generate_204" range:nil completion:^(NSHTTPURLResponse *response, NSData *data, NSError *error, NSTimeInterval sec) {
         (void)data;
-        __strong typeof(weakSelf) strongSelf = weakSelf;
+        __strong YTMUWGSettingsController *strongSelf = weakSelf;
         if (!strongSelf) return;
         BOOL ok = !error && response.statusCode == 204;
         [lines addObject:[NSString stringWithFormat:@"HTTPS 연결: %@ (HTTP %ld, %.1f초)", ok ? @"정상" : @"실패", (long)response.statusCode, sec]];
@@ -700,7 +700,7 @@ static NSString *YTMACEWGErrorSummary(NSError *error) {
         [strongSelf fetchURL:@"https://www.gstatic.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png"
                        range:@"bytes=0-1023"
                   completion:^(NSHTTPURLResponse *r2, NSData *d2, NSError *e2, NSTimeInterval s2) {
-            __strong typeof(weakSelf) sSelf = weakSelf;
+            __strong YTMUWGSettingsController *sSelf = weakSelf;
             if (!sSelf) return;
             BOOL ok2 = !e2 && r2.statusCode == 206 && d2.length > 0;
             [lines addObject:[NSString stringWithFormat:@"HTTP 206 스트리밍 범위 요청: %@ (HTTP %ld, %lu B, %.1f초)",

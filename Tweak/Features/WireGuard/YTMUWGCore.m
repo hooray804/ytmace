@@ -340,27 +340,27 @@ static NSData *TunnelFetch(NSURL *url, NSError **outError) {
     });
     atomic_fetch_add(&gDataURLFetches, 1);
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
-    __block os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
+    NSLock *lock = [NSLock new];
     __block BOOL timedOut = NO;
     __block NSData *result = nil;
     __block NSError *failure = nil;
     NSURLSessionDataTask *task = [session dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? [(NSHTTPURLResponse *)response statusCode] : 0;
-        os_unfair_lock_lock(&lock);
+        [lock lock];
         if (!timedOut) {
             if (!error && status >= 200 && status < 300) result = data ?: [NSData data];
             else failure = error ?: [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorBadServerResponse userInfo:nil];
         }
-        os_unfair_lock_unlock(&lock);
+        [lock unlock];
         dispatch_semaphore_signal(done);
     }];
     [task resume];
     if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 125 * NSEC_PER_SEC)) != 0) {
-        os_unfair_lock_lock(&lock);
+        [lock lock];
         timedOut = YES;
         result = nil;
         failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorTimedOut userInfo:nil];
-        os_unfair_lock_unlock(&lock);
+        [lock unlock];
         [task cancel];
     }
     if (!result && outError) *outError = failure;
