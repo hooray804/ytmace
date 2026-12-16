@@ -2,6 +2,8 @@
 
 YTMACE source is licensed under MIT. The following components and services have separate terms.
 
+https://github.com/kes158/YTMusicUltimate의 LICENSE가 추가로 적용됩니다.
+
 ## FFmpeg
 
 YTMACE statically links FFmpeg 8.1.2 for local media processing. It is built from the official release tarball by `Scripts/build-ffmpeg.sh`, without `--enable-gpl` and without `--enable-nonfree`, so the result is LGPL only. Licence texts ship in the repository at `Vendor/FFmpeg/COPYING.LGPLv2.1` and `COPYING.LGPLv3`. See https://ffmpeg.org/legal.html.
