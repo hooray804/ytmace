@@ -26,7 +26,7 @@ concurrency:
 jobs:
   go-tests:
     name: Go engine tests (race)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
@@ -43,7 +43,10 @@ jobs:
 
   build-deb:
     name: Build WireGuard deb (rootless)
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
+    env:
+      THEOS: ${{ github.workspace }}/.theos
+      CI: true
     steps:
       - uses: actions/checkout@v6
 
@@ -52,43 +55,31 @@ jobs:
           go-version-file: WireGuard/go.mod
           cache-dependency-path: WireGuard/go.sum
 
-      - name: Build iOS WireGuard engine archive
-        env:
-          MIN_IOS: "17.0"
-        run: bash WireGuard/build-ios.sh
-
-      - name: Install Dependencies
-        run: brew install make ldid
-
-      - name: Set PATH and THEOS
-        run: |
-          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-          echo "THEOS=${{ github.workspace }}/.theos" >> "$GITHUB_ENV"
-
       - name: Cache Theos
-        id: theos
+        id: cache-theos
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/.theos
-          key: theos-macos-ios16.5-v1
+          key: roothide-theos-${{ runner.os }}-v1
 
       - name: Setup Theos
-        if: steps.theos.outputs.cache-hit != 'true'
-        uses: actions/checkout@v6
-        with:
-          repository: theos/theos
-          ref: 9bc73406cf80b711ef4d02c15ff1dedc4478a275
-          path: .theos
-          submodules: recursive
+        if: steps.cache-theos.outputs.cache-hit != 'true'
+        run: bash -c "$(curl -fsSL https://raw.githubusercontent.com/roothide/theos/master/bin/install-theos)"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Download iOS SDK
-        if: steps.theos.outputs.cache-hit != 'true'
+      - name: Build iOS WireGuard engine archive
         run: |
-          git clone --quiet -n --depth=1 --filter=tree:0 https://github.com/theos/sdks.git
-          cd sdks
-          git sparse-checkout set --no-cone iPhoneOS16.5.sdk
-          git checkout
-          mv *.sdk "$THEOS/sdks/"
+          TOOLCHAIN_BIN="$THEOS/toolchain/linux/iphone/bin"
+          export PATH="$TOOLCHAIN_BIN:$PATH"
+          export IOS_SDK="$(ls -d "$THEOS"/sdks/iPhoneOS*.sdk | sort -V | tail -1)"
+          export CLANG="$TOOLCHAIN_BIN/clang"
+          export MIN_IOS="17.0"
+          echo "Using IOS_SDK=$IOS_SDK CLANG=$CLANG"
+          bash WireGuard/build-ios.sh
+          if ! command -v llvm-ranlib >/dev/null 2>&1 && [[ -x "$TOOLCHAIN_BIN/ranlib" ]]; then
+            "$TOOLCHAIN_BIN/ranlib" WireGuard/build/libytmuwg.a
+          fi
 
       - name: Build YTMACE deb with WIREGUARD=1
         run: |
@@ -105,7 +96,7 @@ jobs:
           ar x "../$deb" && tar -xf data.tar.*
           dylib="$(find . -name 'YTMACE.dylib' | head -1)"
           echo "dylib: $dylib"
-          otool -L "$dylib" | grep -E "Network|Security|libresolv"
+          python3 ../Tools/macho_inject.py "$dylib" --list | grep -E "Network|Security|libresolv"
           grep -aq nw_proxy_config_create_socksv5 "$dylib" || { echo "WireGuard core not linked"; exit 1; }
           find . -name 'WireGuard-THIRD_PARTY_LICENSES.txt' | grep -q . || { echo "license file missing"; exit 1; }
 
@@ -129,7 +120,10 @@ jobs:
     name: Repack WireGuard IPA
     needs: [build-deb]
     if: ${{ inputs.ipa_url != '' }}
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
+    env:
+      THEOS: ${{ github.workspace }}/.theos
+      CI: true
     steps:
       - uses: actions/checkout@v6
 
@@ -138,10 +132,20 @@ jobs:
           name: YTMACE-wireguard-deb-rootless
           path: packages
 
-      - uses: levibostian/action-hide-sensitive-inputs@v1
+      - name: Cache Theos
+        id: cache-theos
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.theos
+          key: roothide-theos-${{ runner.os }}-v1
 
-      - name: Setup
-        run: brew install ldid dpkg
+      - name: Setup Theos
+        if: steps.cache-theos.outputs.cache-hit != 'true'
+        run: bash -c "$(curl -fsSL https://raw.githubusercontent.com/roothide/theos/master/bin/install-theos)"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: levibostian/action-hide-sensitive-inputs@v1
 
       - name: Download YouTube Music IPA
         env:
@@ -166,7 +170,7 @@ jobs:
         run: |
           mkdir deb-root
           dpkg-deb -x packages/*.deb deb-root
-          export LDID="$(brew --prefix)/bin/ldid"
+          export LDID="$THEOS/toolchain/linux/iphone/bin/ldid"
           tweak_version="$(awk '/^Version:/ {print $2}' control)"
           music_version="$(python3 - <<'PY'
           import plistlib
