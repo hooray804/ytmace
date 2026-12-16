@@ -2937,11 +2937,17 @@ NSArray<NSDictionary *> *YTMACESettingsMenu(void) {
             @{@"id": @"sponsorblock", @"title": @"SponsorBlock", @"detail": @"Skip the non-music parts of music videos", @"symbol": @"sponsor"}
         ]},
         @{@"header": @"LOOK & LAYOUT", @"rows": look},
-        @{@"header": @"APP", @"rows": @[
-            @{@"id": @"general", @"title": @"General", @"detail": @"Language, links, and cache", @"symbol": @"gearshape"},
-            @{@"id": @"backup", @"title": @"Backup", @"detail": @"Save or restore settings and downloads", @"symbol": @"externaldrive"},
-            @{@"id": @"experiments", @"title": @"Experiments", @"detail": @"Turn YouTube Music's test features on or off", @"symbol": @"flask"}
-        ]}
+        @{@"header": @"APP", @"rows": ^NSArray *{
+            NSMutableArray *app = [NSMutableArray arrayWithArray:@[
+                @{@"id": @"general", @"title": @"General", @"detail": @"Language, links, and cache", @"symbol": @"gearshape"},
+                @{@"id": @"backup", @"title": @"Backup", @"detail": @"Save or restore settings and downloads", @"symbol": @"externaldrive"},
+                @{@"id": @"experiments", @"title": @"Experiments", @"detail": @"Turn YouTube Music's test features on or off", @"symbol": @"flask"}
+            ]];
+            if (NSClassFromString(@"YTMUWGSettingsController") != nil) {
+                [app insertObject:@{@"id": @"wireguard", @"title": @"WireGuard & Proxy", @"detail": @"App-local WireGuard VPN and HTTP/SOCKS5 proxy", @"symbol": @"lock.shield"} atIndex:0];
+            }
+            return app;
+        }()}
     ];
 }
 
@@ -2970,6 +2976,10 @@ static NSDictionary *YTMACEDefinitionForPage(NSString *pageID) {
 UIViewController *YTMACEMakeSettingsPage(NSString *pageID) {
     if ([pageID isEqualToString:@"tabs"]) return YTMACEMakeTabBarOptionsController();
     if ([pageID isEqualToString:@"experiments"]) return [YTMACEExperimentsController new];
+    if ([pageID isEqualToString:@"wireguard"]) {
+        Class cls = NSClassFromString(@"YTMUWGSettingsController");
+        return cls != nil ? [cls new] : nil;
+    }
     // Only shown on first launch (not listed in settings or search).
     if ([pageID isEqualToString:@"setup"]) {
         YTMACEOptionsController *setup = YTMACEPageFromDefinition(YTMACEMusicSetupDefinition());

@@ -108,6 +108,22 @@ YTMACE_LDFLAGS += $(THEOS_PROJECT_DIR)/Vendor/FFmpeg/lib/libavutil.a
 YTMACE_LDFLAGS += $(THEOS_PROJECT_DIR)/Vendor/FFmpeg/lib/libswscale.a
 YTMACE_INSTALL_PATH = /Library/MobileSubstrate/DynamicLibraries
 
+
+ifeq ($(WIREGUARD),1)
+YTMUWG_ARCHIVE = WireGuard/build/libytmuwg.a
+ifeq ($(wildcard $(YTMUWG_ARCHIVE)),)
+$(error $(YTMUWG_ARCHIVE) is missing; run WireGuard/build-ios.sh first)
+endif
+YTMACE_FILES += \
+	Tweak/Features/WireGuard/YTMUWGCore.m \
+	Tweak/Features/WireGuard/YTMUWGTransport.m \
+	Tweak/Features/WireGuard/YTMUWGSettingsController.m
+YTMACE_OBJ_FILES += $(YTMUWG_ARCHIVE)
+YTMACE_CFLAGS += -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers
+YTMACE_FRAMEWORKS += Network CoreFoundation
+YTMACE_LIBRARIES += resolv
+endif
+
 include $(THEOS_MAKE_PATH)/library.mk
 
 after-all::
@@ -118,3 +134,6 @@ after-stage::
 	@mkdir -p "$(THEOS_STAGING_DIR)/Library/MobileSubstrate/DynamicLibraries" "$(THEOS_STAGING_DIR)/Library/Application Support"
 	@cp -R "$(THEOS_PROJECT_DIR)/Resources/YTMACE.bundle" "$(THEOS_STAGING_DIR)/Library/Application Support/YTMACE.bundle"
 	@cp "$(THEOS_PROJECT_DIR)/YTMACE.plist" "$(THEOS_STAGING_DIR)/Library/MobileSubstrate/DynamicLibraries/YTMACE.plist"
+ifeq ($(WIREGUARD),1)
+	@cp "$(THEOS_PROJECT_DIR)/WireGuard/THIRD_PARTY_LICENSES.txt" "$(THEOS_STAGING_DIR)/Library/Application Support/YTMACE.bundle/WireGuard-THIRD_PARTY_LICENSES.txt"
+endif
