@@ -1,0 +1,36 @@
+Package: com.itzzace.ytmace
+Version: 0.1.4
+Architecture: iphoneos-arm64
+Maintainer: itzzace
+Installed-Size: 7860
+Depends: mobilesubstrate | ellekit, firmware (>= 17.0)
+Filename: debs/com.itzzace.ytmace_0.1.4_rootless.deb
+Size: 2367088
+MD5sum: 58c136a941ffd4dc147de8036bc858df
+SHA1: 69b2f1eb7ef116d2927ec62f26226fdce0b7084b
+SHA256: 5f5c5d091e672bc89f9be85247d99197bf494ab7edbb0a16a8d9abaca6697d83
+Section: Tweaks
+Homepage: https://github.com/itzzace/ytmace
+Description: Open-source YouTube Music enhancement with downloads, no ads, background playback and interface controls
+Tag: role::enduser
+Author: itzzace
+Name: YTMACE
+
+Package: com.itzzace.ytmace
+Version: 0.1.4
+Architecture: iphoneos-arm64e
+Maintainer: itzzace
+Installed-Size: 7860
+Depends: mobilesubstrate | ellekit, firmware (>= 17.0)
+Filename: debs/com.itzzace.ytmace_0.1.4_roothide.deb
+Size: 2367106
+MD5sum: 686ccacbf91c2e56d66996448560df17
+SHA1: 84bcabe148a072dc714c9975de3261c224206001
+SHA256: 4f1143325b6384a51982702a30e1e15c9b2dc5abedc500862d2e9840397b9ffe
+Section: Tweaks
+Homepage: https://github.com/itzzace/ytmace
+Description: Open-source YouTube Music enhancement with downloads, no ads, background playback and interface controls
+Tag: role::enduser
+Author: itzzace
+Name: YTMACE
+
